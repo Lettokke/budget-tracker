@@ -113,6 +113,20 @@ fun SettingsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Sign in with Google", fontWeight = FontWeight.Bold)
                         }
+                        if (syncMetadata.lastSyncStatus.isNotBlank() && syncMetadata.lastSyncStatus != "Not backed up yet") {
+                            Text(
+                                text = syncMetadata.lastSyncStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (syncMetadata.lastSyncStatus.contains("error", ignoreCase = true) ||
+                                    syncMetadata.lastSyncStatus.contains("Code ", ignoreCase = true) ||
+                                    syncMetadata.lastSyncStatus.contains("Canceled", ignoreCase = true)
+                                ) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

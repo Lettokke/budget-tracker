@@ -98,13 +98,14 @@ private fun BudgetTrackerRoot(viewModel: BudgetViewModel) {
     var deletingItem by remember { mutableStateOf<TransactionItem?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
 
-    // Google Sign-In launcher
+    // Google Sign-In launcher — inspect result.data even on RESULT_CANCELED so real ApiException codes are surfaced
     val googleSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+        val data = result.data
+        if (data != null) {
             try {
-                val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                val account = GoogleSignIn.getSignedInAccountFromIntent(data)
                     .getResult(ApiException::class.java)
                 val email = account.email
                 if (!email.isNullOrBlank()) {
@@ -113,10 +114,19 @@ private fun BudgetTrackerRoot(viewModel: BudgetViewModel) {
                     viewModel.onGoogleSignInFailed("No email returned by Google account")
                 }
             } catch (e: ApiException) {
-                viewModel.onGoogleSignInFailed("Code ${e.statusCode}: verify OAuth SHA-1 & package name")
+                val friendly = when (e.statusCode) {
+                    10 -> "Code 10 (DEVELOPER_ERROR): Create an Android OAuth client in Google Cloud with package com.lettokke.budgettracker and SHA-1 1D:C0:15:64:EA:B6:25:2F:23:F2:9A:A9:6C:40:81:89:53:E9:8D:DE"
+                    12500 -> "Code 12500 (SIGN_IN_FAILED): Enable Google Drive API, configure OAuth consent screen, and add your Gmail as a Test user"
+                    12501 -> "Canceled by user (12501)"
+                    7 -> "Network error (7) — check internet connection"
+                    else -> "Code ${e.statusCode}: ${e.localizedMessage ?: "Google Sign-In failed"}"
+                }
+                viewModel.onGoogleSignInFailed(friendly)
             }
+        } else if (result.resultCode == Activity.RESULT_CANCELED) {
+            viewModel.onGoogleSignInFailed("Canceled (no details returned). If you didn't cancel, verify Google Cloud OAuth Android client package & SHA-1.")
         } else {
-            viewModel.onGoogleSignInFailed("Sign-in canceled")
+            viewModel.onGoogleSignInFailed("Sign-in failed (resultCode=${result.resultCode})")
         }
     }
 
